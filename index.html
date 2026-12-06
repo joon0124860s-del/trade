@@ -69,6 +69,7 @@ const COLORS=["#4f46e5","#0f8a5f","#d23b55","#e8a317","#8b6cf0","#2b8fd6"];
 const EMO=["","😀","😎","🐱","🐶","🦊","🐼","🔥","⭐","🍀","🎮","👑"];
 const av=id=>{const a=acc[id]||{};const t=a.emoji||((a.nick||id||"?")[0]||"?");return `<div class="av" style="background:${a.color||"var(--soft)"};color:${a.color?"#fff":"var(--tx)"}">${esc(t)}</div>`};
 const mine=()=>cps.filter(c=>c.uid===me&&!c.used);
+const isSuper=()=>!!(me&&acc[me]&&acc[me].super);
 const isAdmin=()=>!!(me&&acc[me]&&acc[me].admin);
 const gradeOf=id=>gi((acc[id]||{}).total||0);
 
@@ -103,7 +104,7 @@ function loginView(){
 }
 function head(){
   const a=acc[me],g=gi(a.total||0);
-  return `<div class="top"><div class="logo jua">제없알 교환소<small>${isAdmin()?"관리자 모드":"친구 아이템 거래소"}</small></div>
+  return `<div class="top"><div class="logo jua">제없알 교환소<small>${isSuper()?"슈퍼 관리자 모드":isAdmin()?"관리자 모드":"친구 아이템 거래소"}</small></div>
   <div class="row">${av(me)}<span class="badge t${g<0?0:g}">${gn(g)}</span></div></div>`;
 }
 function shopView(){
@@ -135,7 +136,7 @@ function postView(){
   <div class="err">${esc(err)}</div><button class="big" data-a="post">올리기</button></div>`;
 }
 function profCard(){const a=acc[me];return `<div class="card"><b style="font-size:16px">프로필</b><div class="sub" style="margin:12px 0 6px">닉네임</div><div class="row" style="flex-wrap:nowrap"><input id="nk" value="${esc(a.nick||me)}" maxlength="10" style="margin:0"><button data-a="saveprof">저장</button></div><div class="sub" style="margin:14px 0 6px">프로필 이모지</div><div class="row">${EMO.map(e=>`<button class="g" data-a="emo" data-id="${e}" style="padding:6px 10px">${e||"기본"}</button>`).join("")}</div><div class="sub" style="margin:14px 0 6px">프로필 색</div><div class="row">${COLORS.map(c=>`<button data-a="col" data-id="${c}" style="background:${c};width:32px;height:32px;padding:0;border-radius:50%"></button>`).join("")}</div><div class="sub" style="margin:14px 0 6px">비밀번호 변경</div><div class="row" style="flex-wrap:nowrap"><input id="npw" type="password" placeholder="새 비밀번호 (4자 이상)" style="margin:0"><button data-a="pw">변경</button></div><div class="err" style="margin-top:8px">${esc(err)}</div></div>`}
-function adminCard(){if(!isAdmin())return"";return `<div class="card"><b style="font-size:16px">회원 관리</b><div class="sub" style="margin-bottom:6px">다른 회원에게 관리자 권한을 줄 수 있어요</div>${Object.keys(acc).sort().map(i=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--ln)">${av(i)}<div class="sp">${nm(i)} <span class="sub">${acc[i].admin?"관리자":gn(gradeOf(i))}</span></div>${i===me?"":`<button class="${acc[i].admin?"no":"g"}" data-a="adm" data-id="${esc(i)}">${acc[i].admin?"해제":"관리자 부여"}</button>`}</div>`).join("")}</div>`}
+function adminCard(){if(!isSuper())return"";return `<div class="card"><b style="font-size:16px">회원 관리</b><div class="sub" style="margin-bottom:6px">슈퍼 관리자만 다른 회원에게 관리자 권한을 줄 수 있어요</div>${Object.keys(acc).sort().map(i=>`<div class="row" style="padding:8px 0;border-top:1px solid var(--ln)">${av(i)}<div class="sp">${nm(i)} <span class="sub">${acc[i].super?"슈퍼 관리자":acc[i].admin?"관리자":gn(gradeOf(i))}</span></div>${i===me||acc[i].super?"":`<button class="${acc[i].admin?"no":"g"}" data-a="adm" data-id="${esc(i)}">${acc[i].admin?"해제":"관리자 부여"}</button>`}</div>`).join("")}</div>`}
 function meView(){
   const a=acc[me],t=a.total||0,g=gi(t),nx=TIERS[g+1],base=g>=0?TIERS[g].min:0,pct=nx?Math.min(100,(t-base)/(nx.min-base)*100):100,cl=mine();
   return `<div class="card"><div class="row">${av(me)}<div class="sp"><div style="font-size:18px;font-weight:700">${nm(me)}</div><span class="badge t${g<0?0:g}">${gn(g)}</span></div></div>
@@ -169,7 +170,7 @@ app.addEventListener("click",async e=>{
       const h=await sha(pw),ref=db.collection("accounts").doc(i),s=await ref.get();
       if(a==="signup"){
         if(s.exists){err="이미 있는 아이디예요"}
-        else{const rec={pw:h,nick:i,total:0,last:Date.now(),admin:(ADMIN_ID?i===ADMIN_ID:!Object.values(acc).some(x=>x.admin))};await ref.set(rec);acc[i]=rec;me=i}
+        else{const first=ADMIN_ID?i===ADMIN_ID:!Object.values(acc).some(x=>x.admin);const rec={pw:h,nick:i,total:0,last:Date.now(),admin:first,super:first};await ref.set(rec);acc[i]=rec;me=i}
       }else{
         if(!s.exists||s.data().pw!==h)err="아이디 또는 비밀번호가 달라요";else me=i;
       }
@@ -178,7 +179,7 @@ app.addEventListener("click",async e=>{
     else if(a==="emo"||a==="col"){await db.collection("accounts").doc(me).update(a==="emo"?{emoji:id}:{color:id})}
     else if(a==="saveprof"){const n=$("nk").value.trim();if(!n||n.length>10)err="닉네임은 1~10자로 해주세요";else await db.collection("accounts").doc(me).update({nick:n})}
     else if(a==="pw"){const p=$("npw").value;if(p.length<4)err="비밀번호는 4자 이상이에요";else{await db.collection("accounts").doc(me).update({pw:await sha(p)});$("npw").value="";err="비밀번호를 변경했어요"}}
-    else if(a==="adm"){if(!isAdmin())return;await db.collection("accounts").doc(id).update({admin:!acc[id].admin})}
+    else if(a==="adm"){if(!isSuper()||!acc[id]||acc[id].super)return;await db.collection("accounts").doc(id).update({admin:!acc[id].admin})}
     else if(a==="thx"){if(P.uid!==me)return;const w=$("t"+id).value.trim().split(/[\s,.!]+/).filter(Boolean),ok=w.filter(x=>x==="감사합니다").length;if(w.length<10||ok!==w.length){$("e"+id).textContent="'감사합니다'를 10번 정확히 써주세요 ("+ok+"/10)";return}await db.collection("posts").doc(id).update({status:"done",thanked:true})}
     else if(a==="post"){
       const item=$("it").value.trim(),price=+$("pr").value,cid=$("cp").value;
