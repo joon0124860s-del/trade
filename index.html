@@ -54,7 +54,7 @@ const FIREBASE_CONFIG={apiKey:"AIzaSyBOZmqnN3dsT8ypsapV0RnxCn81iVIL1oA",authDoma
 const ADMIN_ID="";
 </script>
 <script>
-const TIERS=[{n:"회원",min:3000,pct:1.5,d:1},{n:"준회원",min:8000,pct:3,d:10},{n:"상급 회원",min:15000,pct:5,d:10},{n:"최상위 회원",min:22000,pct:7,d:9},{n:"VIP",min:30000,pct:10,d:8}];
+const TIERS=[{n:"회원",min:3000,pct:1.5,d:3},{n:"준회원",min:8000,pct:3,d:10},{n:"상급 회원",min:15000,pct:5,d:10},{n:"최상위 회원",min:22000,pct:7,d:9},{n:"VIP",min:30000,pct:10,d:8}];
 const gi=t=>{let g=-1;TIERS.forEach((x,i)=>{if(t>=x.min)g=i});return g};
 const gn=i=>i<0?"새싹":TIERS[i].n;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -123,7 +123,7 @@ function shopView(){
     <div class="item" style="margin:12px 0 2px">${esc(p.item)}</div>
     <div class="price">${p.price===0?"기부해주세요":fin.toLocaleString()} ${p.pct?`<span class="old">${p.price.toLocaleString()}</span> <span class="sub">(쿠폰 ${p.pct}%)</span>`:""}</div>
     ${p.status==="accepted"?`<div class="sub" style="margin-top:6px">구매자 ${p.buyerOk?"완료":"대기"} · 관리자 ${p.adminOk?"완료":"대기"}</div>`:""}
-    ${thxBlock(p,mineP)}<div class="row" style="margin:10px 0"><button class="g" data-a="like" data-id="${p.id}">${liked?"♥":"♡"} ${(p.likes||[]).length}</button>${act}</div>
+    ${thxBlock(p,mineP)}<div class="row" style="margin:10px 0"><button class="g" data-a="like" data-id="${p.id}">${liked?"♥":"♡"} ${(p.likes||[]).length}</button>${act}${(isAdmin()||(mineP&&p.status!=="done"))?`<button class="g" data-a="del" data-id="${p.id}" style="margin-left:auto;color:var(--no)">삭제</button>`:""}</div>
     ${cm.map(c=>`<div class="cm"><b>${nm(c.uid)}</b> ${esc(c.text)}</div>`).join("")}
     <div class="row" style="margin-top:8px"><input id="c${p.id}" placeholder="댓글 달기" style="flex:1;margin:0"><button class="g" data-a="cm" data-id="${p.id}">등록</button></div></div>`;
   }).join("")||`<div class="card sub" style="text-align:center">아직 요청이 없어요.<br>아래 '올리기'에서 필요한 아이템을 올려보세요!</div>`;
@@ -181,6 +181,7 @@ app.addEventListener("click",async e=>{
     else if(a==="pw"){const p=$("npw").value;if(p.length<4)err="비밀번호는 4자 이상이에요";else{await db.collection("accounts").doc(me).update({pw:await sha(p)});$("npw").value="";err="비밀번호를 변경했어요"}}
     else if(a==="adm"){if(!isSuper()||!acc[id]||acc[id].super)return;await db.collection("accounts").doc(id).update({admin:!acc[id].admin})}
     else if(a==="thx"){if(P.uid!==me)return;const w=$("t"+id).value.trim().split(/[\s,.!]+/).filter(Boolean),ok=w.filter(x=>x==="감사합니다").length;if(w.length<10||ok!==w.length){$("e"+id).textContent="'감사합니다'를 10번 정확히 써주세요 ("+ok+"/10)";return}await db.collection("posts").doc(id).update({status:"done",thanked:true})}
+    else if(a==="del"){if(!(isAdmin()||(P.uid===me&&P.status!=="done")))return;if(!confirm("이 게시물을 삭제할까요? 댓글도 함께 지워져요."))return;await Promise.all(cms.filter(c=>c.postId===id).map(c=>db.collection("comments").doc(c.id).delete()));await db.collection("posts").doc(id).delete()}
     else if(a==="post"){
       const item=$("it").value.trim(),price=+$("pr").value,cid=$("cp").value;
       if(!item||$("pr").value===""||!(price>=0)){err="아이템과 가격을 입력해 주세요";render();return}
